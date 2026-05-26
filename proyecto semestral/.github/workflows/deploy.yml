@@ -1,0 +1,39 @@
+name: CI/CD Pipeline - Entrega Semestral
+
+# El proceso se activa solo cuando subes código a la rama 'deploy'
+on:
+  push:
+    branches: [ "deploy" ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    # 1. GitHub Actions descarga el código de tu repositorio
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    # 2. Copia todo el proyecto hacia la máquina virtual de AWS EC2
+    - name: Copy project to AWS EC2
+      uses: appleboy/scp-action@v0.1.4
+      with:
+        host: ${{ secrets.AWS_EC2_HOST }}
+        username: ubuntu
+        key: ${{ secrets.AWS_SSH_KEY }}
+        source: "."
+        target: "/home/ubuntu/proyecto"
+
+    # 3. Se conecta por SSH a AWS y levanta el Docker Compose de la raíz
+    - name: Execute Docker Compose on AWS
+      uses: appleboy/ssh-action@v0.1.10
+      with:
+        host: ${{ secrets.AWS_EC2_HOST }}
+        username: ubuntu
+        key: ${{ secrets.AWS_SSH_KEY }}
+        script: |
+          cd /home/ubuntu/proyecto
+          # Apaga contenedores viejos si existen para limpiar la memoria
+          docker compose down || true
+          # Construye y levanta todo en segundo plano (Frontend, Backends y Base de datos)
+          docker compose up -d --build
